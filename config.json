@@ -1,0 +1,8 @@
+{
+  "source_database": "/workspace/kaushik1/data/Chinook_Sqlite.sqlite",
+  "aws_region": "us-east-1",
+  "batch_size": 10,
+  "config_directory": "/workspace/kaushik1/.migration",
+  "created_at": "2025-11-12T21:45:51.203229",
+  "updated_at": "2025-11-12T21:45:51.203262"
+}

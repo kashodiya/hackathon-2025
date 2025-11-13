@@ -1,0 +1,1026 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Data Migration App</title>
+    
+    <!-- Vue.js -->
+    <script src="https://cdn.jsdelivr.net/npm/vue@2.6.14/dist/vue.js"></script>
+    
+    <!-- Vue Router -->
+    <script src="https://cdn.jsdelivr.net/npm/vue-router@3.5.3/dist/vue-router.js"></script>
+    
+    <!-- Vuetify -->
+    <link href="https://cdn.jsdelivr.net/npm/vuetify@2.6.0/dist/vuetify.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/@mdi/font@6.x/css/materialdesignicons.min.css" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/vuetify@2.6.0/dist/vuetify.js"></script>
+    
+    <style>
+        [v-cloak] {
+            display: none;
+        }
+    </style>
+</head>
+<body>
+    <div id="app" v-cloak>
+        <v-app>
+            <v-app-bar app color="primary" dark>
+                <v-toolbar-title>Data Migration App</v-toolbar-title>
+                <v-spacer></v-spacer>
+                <v-btn text to="/">Dashboard</v-btn>
+                <v-btn text to="/migration">Migration</v-btn>
+                <v-btn text to="/artists">Artists</v-btn>
+                <v-btn text to="/albums">Albums</v-btn>
+                <v-btn text to="/tracks">Tracks</v-btn>
+                <v-btn text to="/customers">Customers</v-btn>
+                <v-btn text to="/about">About</v-btn>
+            </v-app-bar>
+
+            <v-main>
+                <v-container fluid>
+                    <router-view></router-view>
+                </v-container>
+            </v-main>
+
+            <v-footer app>
+                <span>&copy; {{ new Date().getFullYear() }}</span>
+            </v-footer>
+        </v-app>
+    </div>
+
+    <!-- Home Component Template -->
+    <script type="text/x-template" id="home-template">
+        <v-container>
+            <v-row>
+                <v-col cols="12">
+                    <v-card>
+                        <v-card-title class="headline">
+                            <v-icon left>mdi-view-dashboard</v-icon>
+                            Migration Dashboard
+                        </v-card-title>
+                        <v-card-text>
+                            <p>Welcome to the SQLite to DynamoDB Migration Dashboard!</p>
+                            <p>This application migrates data from the Chinook SQLite database to AWS DynamoDB with denormalized schema design.</p>
+                            
+                            <v-alert v-if="error" type="error" class="mt-4">
+                                {{ error }}
+                            </v-alert>
+                            
+                            <!-- AWS Status Card -->
+                            <v-card class="mt-4" v-if="migrationData && migrationData.aws_status">
+                                <v-card-title>
+                                    <v-icon left :color="migrationData.aws_status.available ? 'success' : 'error'">
+                                        {{ migrationData.aws_status.available ? 'mdi-cloud-check' : 'mdi-cloud-off' }}
+                                    </v-icon>
+                                    AWS Configuration Status
+                                </v-card-title>
+                                <v-card-text>
+                                    <v-row>
+                                        <v-col cols="12" md="6">
+                                            <v-list dense>
+                                                <v-list-item>
+                                                    <v-list-item-icon>
+                                                        <v-icon :color="migrationData.aws_status.available ? 'success' : 'error'">
+                                                            {{ migrationData.aws_status.available ? 'mdi-check-circle' : 'mdi-alert-circle' }}
+                                                        </v-icon>
+                                                    </v-list-item-icon>
+                                                    <v-list-item-content>
+                                                        <v-list-item-title>AWS Connection</v-list-item-title>
+                                                        <v-list-item-subtitle>{{ migrationData.aws_status.available ? 'Connected' : 'Not Available' }}</v-list-item-subtitle>
+                                                    </v-list-item-content>
+                                                </v-list-item>
+                                                <v-list-item>
+                                                    <v-list-item-icon>
+                                                        <v-icon>mdi-earth</v-icon>
+                                                    </v-list-item-icon>
+                                                    <v-list-item-content>
+                                                        <v-list-item-title>Region</v-list-item-title>
+                                                        <v-list-item-subtitle>{{ migrationData.aws_status.region }}</v-list-item-subtitle>
+                                                    </v-list-item-content>
+                                                </v-list-item>
+                                            </v-list>
+                                        </v-col>
+                                        <v-col cols="12" md="6">
+                                            <v-list dense>
+                                                <v-list-item>
+                                                    <v-list-item-icon>
+                                                        <v-icon>mdi-database</v-icon>
+                                                    </v-list-item-icon>
+                                                    <v-list-item-content>
+                                                        <v-list-item-title>DynamoDB Table</v-list-item-title>
+                                                        <v-list-item-subtitle>{{ migrationData.aws_status.dynamodb_table }}</v-list-item-subtitle>
+                                                    </v-list-item-content>
+                                                </v-list-item>
+                                                <v-list-item>
+                                                    <v-list-item-icon>
+                                                        <v-icon>mdi-folder-cloud</v-icon>
+                                                    </v-list-item-icon>
+                                                    <v-list-item-content>
+                                                        <v-list-item-title>S3 Bucket</v-list-item-title>
+                                                        <v-list-item-subtitle>{{ migrationData.aws_status.s3_bucket }}</v-list-item-subtitle>
+                                                    </v-list-item-content>
+                                                </v-list-item>
+                                            </v-list>
+                                        </v-col>
+                                    </v-row>
+                                </v-card-text>
+                            </v-card>
+                            
+                            <!-- Migration Status Card -->
+                            <v-card class="mt-4" v-if="migrationData">
+                                <v-card-title>
+                                    <v-icon left :color="getStatusColor(migrationData.migration_stats.status)">
+                                        {{ getStatusIcon(migrationData.migration_stats.status) }}
+                                    </v-icon>
+                                    Migration Status: {{ migrationData.migration_stats.status.toUpperCase() }}
+                                </v-card-title>
+                                <v-card-text>
+                                    <v-row>
+                                        <v-col cols="12" md="8">
+                                            <v-list>
+                                                <v-list-item>
+                                                    <v-list-item-content>
+                                                        <v-list-item-title>Total Records to Migrate</v-list-item-title>
+                                                        <v-list-item-subtitle>{{ migrationData.migration_stats.total_records }}</v-list-item-subtitle>
+                                                    </v-list-item-content>
+                                                </v-list-item>
+                                                <v-list-item>
+                                                    <v-list-item-content>
+                                                        <v-list-item-title>Migrated</v-list-item-title>
+                                                        <v-list-item-subtitle>{{ migrationData.migration_stats.migrated }}</v-list-item-subtitle>
+                                                    </v-list-item-content>
+                                                </v-list-item>
+                                                <v-list-item>
+                                                    <v-list-item-content>
+                                                        <v-list-item-title>Pending</v-list-item-title>
+                                                        <v-list-item-subtitle>{{ migrationData.migration_stats.pending }}</v-list-item-subtitle>
+                                                    </v-list-item-content>
+                                                </v-list-item>
+                                                <v-list-item v-if="migrationData.migration_stats.current_table">
+                                                    <v-list-item-content>
+                                                        <v-list-item-title>Current Table</v-list-item-title>
+                                                        <v-list-item-subtitle>{{ migrationData.migration_stats.current_table }}</v-list-item-subtitle>
+                                                    </v-list-item-content>
+                                                </v-list-item>
+                                            </v-list>
+                                        </v-col>
+                                        <v-col cols="12" md="4">
+                                            <div class="text-center">
+                                                <v-progress-circular
+                                                    :rotate="-90"
+                                                    :size="120"
+                                                    :width="12"
+                                                    :value="migrationData.migration_stats.success_rate"
+                                                    :color="getStatusColor(migrationData.migration_stats.status)"
+                                                >
+                                                    {{ migrationData.migration_stats.success_rate }}%
+                                                </v-progress-circular>
+                                                <div class="text-subtitle-1 mt-2">Progress</div>
+                                            </div>
+                                        </v-col>
+                                    </v-row>
+                                    
+                                    <v-alert v-if="migrationData.migration_stats.error_message" type="error" class="mt-4">
+                                        <strong>Migration Error:</strong> {{ migrationData.migration_stats.error_message }}
+                                    </v-alert>
+                                    
+                                    <div class="text-caption text-right mt-2">
+                                        Last updated: {{ new Date(migrationData.last_updated).toLocaleString() }}
+                                    </div>
+                                </v-card-text>
+                            </v-card>
+                            
+                            <!-- Source Database Statistics -->
+                            <v-card class="mt-4" v-if="migrationData && migrationData.database_stats">
+                                <v-card-title>
+                                    <v-icon left>mdi-database-outline</v-icon>
+                                    Source Database (SQLite)
+                                </v-card-title>
+                                <v-card-text>
+                                    <v-row>
+                                        <v-col cols="6" md="3">
+                                            <v-card outlined>
+                                                <v-card-text class="text-center">
+                                                    <div class="text-h4 primary--text">{{ migrationData.database_stats.artists }}</div>
+                                                    <div class="text-subtitle-1">Artists</div>
+                                                </v-card-text>
+                                            </v-card>
+                                        </v-col>
+                                        <v-col cols="6" md="3">
+                                            <v-card outlined>
+                                                <v-card-text class="text-center">
+                                                    <div class="text-h4 secondary--text">{{ migrationData.database_stats.albums }}</div>
+                                                    <div class="text-subtitle-1">Albums</div>
+                                                </v-card-text>
+                                            </v-card>
+                                        </v-col>
+                                        <v-col cols="6" md="3">
+                                            <v-card outlined>
+                                                <v-card-text class="text-center">
+                                                    <div class="text-h4 success--text">{{ migrationData.database_stats.tracks }}</div>
+                                                    <div class="text-subtitle-1">Tracks</div>
+                                                </v-card-text>
+                                            </v-card>
+                                        </v-col>
+                                        <v-col cols="6" md="3">
+                                            <v-card outlined>
+                                                <v-card-text class="text-center">
+                                                    <div class="text-h4 info--text">{{ migrationData.database_stats.customers }}</div>
+                                                    <div class="text-subtitle-1">Customers</div>
+                                                </v-card-text>
+                                            </v-card>
+                                        </v-col>
+                                    </v-row>
+                                    <v-divider class="my-4"></v-divider>
+                                    <div class="text-center">
+                                        <div class="text-h5">Total Source Records: {{ migrationData.database_stats.total_source_records }}</div>
+                                        <div class="text-caption">Note: Migration creates denormalized entities (Artists + Customers = {{ migrationData.database_stats.artists + migrationData.database_stats.customers }} entities)</div>
+                                    </div>
+                                </v-card-text>
+                            </v-card>
+                            
+                            <v-skeleton-loader
+                                v-else-if="!error"
+                                type="card"
+                                class="mt-4"
+                            ></v-skeleton-loader>
+                        </v-card-text>
+                        <v-card-actions>
+                            <v-btn color="primary" text to="/migration">
+                                <v-icon left>mdi-database-sync</v-icon>
+                                Go to Migration
+                            </v-btn>
+                            <v-btn color="secondary" text to="/about">Learn More</v-btn>
+                            <v-spacer></v-spacer>
+                            <v-btn color="accent" text @click="fetchData">
+                                <v-icon left>mdi-refresh</v-icon>
+                                Refresh Data
+                            </v-btn>
+                        </v-card-actions>
+                    </v-card>
+                </v-col>
+            </v-row>
+        </v-container>
+    </script>
+
+    <!-- Migration Component Template -->
+    <script type="text/x-template" id="migration-template">
+        <v-container>
+            <v-row>
+                <v-col cols="12">
+                    <v-card>
+                        <v-card-title class="headline">
+                            <v-icon left>mdi-database-sync</v-icon>
+                            SQLite to DynamoDB Migration
+                        </v-card-title>
+                        <v-card-text>
+                            <v-alert v-if="error" type="error" class="mb-4">
+                                {{ error }}
+                            </v-alert>
+                            
+                            <!-- Migration Controls -->
+                            <v-card class="mb-4">
+                                <v-card-title>Migration Controls</v-card-title>
+                                <v-card-text>
+                                    <v-row align="center">
+                                        <v-col cols="12" md="6">
+                                            <div class="text-subtitle-1 mb-2">
+                                                Status: 
+                                                <v-chip :color="getStatusColor(migrationStatus)" small>
+                                                    <v-icon left small>{{ getStatusIcon(migrationStatus) }}</v-icon>
+                                                    {{ migrationStatus.toUpperCase() }}
+                                                </v-chip>
+                                            </div>
+                                            <div v-if="migrationData && migrationData.migration_stats.current_table" class="text-body-2">
+                                                Currently processing: <strong>{{ migrationData.migration_stats.current_table }}</strong>
+                                            </div>
+                                        </v-col>
+                                        <v-col cols="12" md="6" class="text-right">
+                                            <v-btn 
+                                                color="success" 
+                                                :disabled="migrationStatus === 'running' || !awsAvailable" 
+                                                @click="startMigration"
+                                                class="mr-2"
+                                            >
+                                                <v-icon left>mdi-play</v-icon>
+                                                Start Migration
+                                            </v-btn>
+                                            <v-btn 
+                                                color="error" 
+                                                :disabled="migrationStatus !== 'running'" 
+                                                @click="stopMigration"
+                                            >
+                                                <v-icon left>mdi-stop</v-icon>
+                                                Stop Migration
+                                            </v-btn>
+                                        </v-col>
+                                    </v-row>
+                                    
+                                    <v-alert v-if="!awsAvailable" type="warning" class="mt-4">
+                                        <strong>AWS Not Available:</strong> Please configure AWS credentials to enable migration functionality.
+                                    </v-alert>
+                                </v-card-text>
+                            </v-card>
+                            
+                            <!-- Migration Progress -->
+                            <v-card class="mb-4" v-if="migrationData">
+                                <v-card-title>Migration Progress</v-card-title>
+                                <v-card-text>
+                                    <v-progress-linear 
+                                        :value="migrationData.migration_stats.success_rate" 
+                                        height="25" 
+                                        :color="getStatusColor(migrationStatus)"
+                                        class="mb-4"
+                                    >
+                                        <strong>{{ migrationData.migration_stats.success_rate }}%</strong>
+                                    </v-progress-linear>
+                                    
+                                    <v-row>
+                                        <v-col cols="6" md="3">
+                                            <div class="text-center">
+                                                <div class="text-h4 primary--text">{{ migrationData.migration_stats.total_records }}</div>
+                                                <div class="text-subtitle-2">Total Records</div>
+                                            </div>
+                                        </v-col>
+                                        <v-col cols="6" md="3">
+                                            <div class="text-center">
+                                                <div class="text-h4 success--text">{{ migrationData.migration_stats.migrated }}</div>
+                                                <div class="text-subtitle-2">Migrated</div>
+                                            </div>
+                                        </v-col>
+                                        <v-col cols="6" md="3">
+                                            <div class="text-center">
+                                                <div class="text-h4 warning--text">{{ migrationData.migration_stats.pending }}</div>
+                                                <div class="text-subtitle-2">Pending</div>
+                                            </div>
+                                        </v-col>
+                                        <v-col cols="6" md="3">
+                                            <div class="text-center">
+                                                <div class="text-h4 info--text">{{ getElapsedTime() }}</div>
+                                                <div class="text-subtitle-2">Elapsed Time</div>
+                                            </div>
+                                        </v-col>
+                                    </v-row>
+                                </v-card-text>
+                            </v-card>
+                            
+                            <!-- Migration Details -->
+                            <v-card v-if="migrationData">
+                                <v-card-title>Migration Details</v-card-title>
+                                <v-card-text>
+                                    <v-row>
+                                        <v-col cols="12" md="6">
+                                            <h4>Source Database (SQLite)</h4>
+                                            <v-list dense>
+                                                <v-list-item>
+                                                    <v-list-item-content>
+                                                        <v-list-item-title>Artists: {{ migrationData.database_stats.artists }}</v-list-item-title>
+                                                    </v-list-item-content>
+                                                </v-list-item>
+                                                <v-list-item>
+                                                    <v-list-item-content>
+                                                        <v-list-item-title>Albums: {{ migrationData.database_stats.albums }}</v-list-item-title>
+                                                    </v-list-item-content>
+                                                </v-list-item>
+                                                <v-list-item>
+                                                    <v-list-item-content>
+                                                        <v-list-item-title>Tracks: {{ migrationData.database_stats.tracks }}</v-list-item-title>
+                                                    </v-list-item-content>
+                                                </v-list-item>
+                                                <v-list-item>
+                                                    <v-list-item-content>
+                                                        <v-list-item-title>Customers: {{ migrationData.database_stats.customers }}</v-list-item-title>
+                                                    </v-list-item-content>
+                                                </v-list-item>
+                                            </v-list>
+                                        </v-col>
+                                        <v-col cols="12" md="6">
+                                            <h4>Target Database (DynamoDB)</h4>
+                                            <v-list dense>
+                                                <v-list-item>
+                                                    <v-list-item-content>
+                                                        <v-list-item-title>Table: {{ migrationData.aws_status.dynamodb_table }}</v-list-item-title>
+                                                    </v-list-item-content>
+                                                </v-list-item>
+                                                <v-list-item>
+                                                    <v-list-item-content>
+                                                        <v-list-item-title>Region: {{ migrationData.aws_status.region }}</v-list-item-title>
+                                                    </v-list-item-content>
+                                                </v-list-item>
+                                                <v-list-item>
+                                                    <v-list-item-content>
+                                                        <v-list-item-title>State Storage: {{ migrationData.aws_status.s3_bucket }}</v-list-item-title>
+                                                    </v-list-item-content>
+                                                </v-list-item>
+                                                <v-list-item>
+                                                    <v-list-item-content>
+                                                        <v-list-item-title>Schema: Denormalized Entities</v-list-item-title>
+                                                    </v-list-item-content>
+                                                </v-list-item>
+                                            </v-list>
+                                        </v-col>
+                                    </v-row>
+                                </v-card-text>
+                            </v-card>
+                        </v-card-text>
+                        <v-card-actions>
+                            <v-btn color="primary" text to="/">
+                                <v-icon left>mdi-arrow-left</v-icon>
+                                Back to Dashboard
+                            </v-btn>
+                            <v-spacer></v-spacer>
+                            <v-btn color="secondary" text @click="fetchMigrationStatus">
+                                <v-icon left>mdi-refresh</v-icon>
+                                Refresh Status
+                            </v-btn>
+                        </v-card-actions>
+                    </v-card>
+                </v-col>
+            </v-row>
+        </v-container>
+    </script>
+
+    <!-- About Component Template -->
+    <script type="text/x-template" id="about-template">
+        <v-container>
+            <v-row>
+                <v-col cols="12">
+                    <v-card>
+                        <v-card-title class="headline">About Page</v-card-title>
+                        <v-card-text>
+                            <p>This project is a proof of concept for data migration.</p>
+                            <p>It was created to test the abilities of OpenHands.</p>
+                            <p>The application uses:</p>
+                            <ul>
+                                <li>Vue.js for frontend</li>
+                                <li>Vue Router for navigation</li>
+                                <li>Vuetify for UI components</li>
+                                <li>FastAPI for backend</li>
+                                <li>Chinook SQLite database for sample data</li>
+                            </ul>
+                        </v-card-text>
+                        <v-card-actions>
+                            <v-btn color="primary" text to="/">Back to Home</v-btn>
+                        </v-card-actions>
+                    </v-card>
+                </v-col>
+            </v-row>
+        </v-container>
+    </script>
+
+    <!-- Artists Component Template -->
+    <script type="text/x-template" id="artists-template">
+        <v-container>
+            <v-row>
+                <v-col cols="12">
+                    <v-card>
+                        <v-card-title class="headline">Artists</v-card-title>
+                        <v-card-text>
+                            <v-alert v-if="error" type="error" class="mb-4">
+                                {{ error }}
+                            </v-alert>
+                            
+                            <v-data-table
+                                v-if="artists.length > 0"
+                                :headers="artistHeaders"
+                                :items="artists"
+                                :items-per-page="10"
+                                class="elevation-1"
+                            ></v-data-table>
+                            
+                            <v-skeleton-loader
+                                v-else-if="!error"
+                                type="table"
+                            ></v-skeleton-loader>
+                        </v-card-text>
+                        <v-card-actions>
+                            <v-btn color="primary" text to="/">Back to Home</v-btn>
+                            <v-spacer></v-spacer>
+                            <v-btn color="secondary" text @click="fetchArtists">
+                                <v-icon left>mdi-refresh</v-icon>
+                                Refresh
+                            </v-btn>
+                        </v-card-actions>
+                    </v-card>
+                </v-col>
+            </v-row>
+        </v-container>
+    </script>
+
+    <!-- Albums Component Template -->
+    <script type="text/x-template" id="albums-template">
+        <v-container>
+            <v-row>
+                <v-col cols="12">
+                    <v-card>
+                        <v-card-title class="headline">Albums</v-card-title>
+                        <v-card-text>
+                            <v-alert v-if="error" type="error" class="mb-4">
+                                {{ error }}
+                            </v-alert>
+                            
+                            <v-data-table
+                                v-if="albums.length > 0"
+                                :headers="albumHeaders"
+                                :items="albums"
+                                :items-per-page="10"
+                                class="elevation-1"
+                            ></v-data-table>
+                            
+                            <v-skeleton-loader
+                                v-else-if="!error"
+                                type="table"
+                            ></v-skeleton-loader>
+                        </v-card-text>
+                        <v-card-actions>
+                            <v-btn color="primary" text to="/">Back to Home</v-btn>
+                            <v-spacer></v-spacer>
+                            <v-btn color="secondary" text @click="fetchAlbums">
+                                <v-icon left>mdi-refresh</v-icon>
+                                Refresh
+                            </v-btn>
+                        </v-card-actions>
+                    </v-card>
+                </v-col>
+            </v-row>
+        </v-container>
+    </script>
+
+    <!-- Tracks Component Template -->
+    <script type="text/x-template" id="tracks-template">
+        <v-container>
+            <v-row>
+                <v-col cols="12">
+                    <v-card>
+                        <v-card-title class="headline">Tracks</v-card-title>
+                        <v-card-text>
+                            <v-alert v-if="error" type="error" class="mb-4">
+                                {{ error }}
+                            </v-alert>
+                            
+                            <v-data-table
+                                v-if="tracks.length > 0"
+                                :headers="trackHeaders"
+                                :items="tracks"
+                                :items-per-page="10"
+                                class="elevation-1"
+                            ></v-data-table>
+                            
+                            <v-skeleton-loader
+                                v-else-if="!error"
+                                type="table"
+                            ></v-skeleton-loader>
+                        </v-card-text>
+                        <v-card-actions>
+                            <v-btn color="primary" text to="/">Back to Home</v-btn>
+                            <v-spacer></v-spacer>
+                            <v-btn color="secondary" text @click="fetchTracks">
+                                <v-icon left>mdi-refresh</v-icon>
+                                Refresh
+                            </v-btn>
+                        </v-card-actions>
+                    </v-card>
+                </v-col>
+            </v-row>
+        </v-container>
+    </script>
+
+    <!-- Customers Component Template -->
+    <script type="text/x-template" id="customers-template">
+        <v-container>
+            <v-row>
+                <v-col cols="12">
+                    <v-card>
+                        <v-card-title class="headline">Customers</v-card-title>
+                        <v-card-text>
+                            <v-alert v-if="error" type="error" class="mb-4">
+                                {{ error }}
+                            </v-alert>
+                            
+                            <v-data-table
+                                v-if="customers.length > 0"
+                                :headers="customerHeaders"
+                                :items="customers"
+                                :items-per-page="10"
+                                class="elevation-1"
+                            ></v-data-table>
+                            
+                            <v-skeleton-loader
+                                v-else-if="!error"
+                                type="table"
+                            ></v-skeleton-loader>
+                        </v-card-text>
+                        <v-card-actions>
+                            <v-btn color="primary" text to="/">Back to Home</v-btn>
+                            <v-spacer></v-spacer>
+                            <v-btn color="secondary" text @click="fetchCustomers">
+                                <v-icon left>mdi-refresh</v-icon>
+                                Refresh
+                            </v-btn>
+                        </v-card-actions>
+                    </v-card>
+                </v-col>
+            </v-row>
+        </v-container>
+    </script>
+
+    <script>
+        // Define components
+        const Home = {
+            template: '#home-template',
+            data() {
+                return {
+                    migrationData: null,
+                    error: null
+                };
+            },
+            methods: {
+                fetchData() {
+                    this.error = null;
+                    fetch('/api/data')
+                        .then(response => {
+                            if (!response.ok) {
+                                throw new Error('Network response was not ok');
+                            }
+                            return response.json();
+                        })
+                        .then(data => {
+                            this.migrationData = data;
+                        })
+                        .catch(error => {
+                            console.error('Error fetching data:', error);
+                            this.error = 'Failed to load migration data. Please try again later.';
+                        });
+                },
+                getStatusColor(status) {
+                    switch(status) {
+                        case 'completed': return 'success';
+                        case 'running': return 'primary';
+                        case 'error': return 'error';
+                        case 'stopped': return 'warning';
+                        default: return 'grey';
+                    }
+                },
+                getStatusIcon(status) {
+                    switch(status) {
+                        case 'completed': return 'mdi-check-circle';
+                        case 'running': return 'mdi-loading mdi-spin';
+                        case 'error': return 'mdi-alert-circle';
+                        case 'stopped': return 'mdi-pause-circle';
+                        default: return 'mdi-circle-outline';
+                    }
+                }
+            },
+            mounted() {
+                this.fetchData();
+                // Auto-refresh data every 5 seconds if migration is running
+                this.refreshInterval = setInterval(() => {
+                    if (this.migrationData && this.migrationData.migration_stats.status === 'running') {
+                        this.fetchData();
+                    }
+                }, 5000);
+            },
+            beforeDestroy() {
+                if (this.refreshInterval) {
+                    clearInterval(this.refreshInterval);
+                }
+            }
+        };
+
+        const Migration = {
+            template: '#migration-template',
+            data() {
+                return {
+                    migrationData: null,
+                    migrationStatus: 'idle',
+                    awsAvailable: false,
+                    error: null,
+                    refreshInterval: null
+                };
+            },
+            methods: {
+                async fetchMigrationStatus() {
+                    try {
+                        this.error = null;
+                        const response = await fetch('/api/migration/status');
+                        if (!response.ok) {
+                            throw new Error('Network response was not ok');
+                        }
+                        const data = await response.json();
+                        this.migrationStatus = data.migration_state.status;
+                        this.awsAvailable = data.aws_available;
+                        
+                        // Also fetch general data for display
+                        const dataResponse = await fetch('/api/data');
+                        if (dataResponse.ok) {
+                            this.migrationData = await dataResponse.json();
+                        }
+                    } catch (error) {
+                        console.error('Error fetching migration status:', error);
+                        this.error = 'Failed to load migration status. Please try again later.';
+                    }
+                },
+                async startMigration() {
+                    try {
+                        this.error = null;
+                        const response = await fetch('/api/migration/start', {
+                            method: 'POST',
+                            headers: {
+                                'Content-Type': 'application/json'
+                            }
+                        });
+                        
+                        const data = await response.json();
+                        
+                        if (!response.ok) {
+                            throw new Error(data.error || 'Failed to start migration');
+                        }
+                        
+                        this.migrationStatus = 'running';
+                        this.$nextTick(() => {
+                            this.fetchMigrationStatus();
+                        });
+                    } catch (error) {
+                        console.error('Error starting migration:', error);
+                        this.error = error.message;
+                    }
+                },
+                async stopMigration() {
+                    try {
+                        this.error = null;
+                        const response = await fetch('/api/migration/stop', {
+                            method: 'POST',
+                            headers: {
+                                'Content-Type': 'application/json'
+                            }
+                        });
+                        
+                        const data = await response.json();
+                        
+                        if (!response.ok) {
+                            throw new Error(data.error || 'Failed to stop migration');
+                        }
+                        
+                        this.migrationStatus = 'stopped';
+                        this.fetchMigrationStatus();
+                    } catch (error) {
+                        console.error('Error stopping migration:', error);
+                        this.error = error.message;
+                    }
+                },
+                getStatusColor(status) {
+                    switch(status) {
+                        case 'completed': return 'success';
+                        case 'running': return 'primary';
+                        case 'error': return 'error';
+                        case 'stopped': return 'warning';
+                        default: return 'grey';
+                    }
+                },
+                getStatusIcon(status) {
+                    switch(status) {
+                        case 'completed': return 'mdi-check-circle';
+                        case 'running': return 'mdi-loading mdi-spin';
+                        case 'error': return 'mdi-alert-circle';
+                        case 'stopped': return 'mdi-pause-circle';
+                        default: return 'mdi-circle-outline';
+                    }
+                },
+                getElapsedTime() {
+                    if (!this.migrationData || !this.migrationData.migration_stats.start_time) {
+                        return '0s';
+                    }
+                    
+                    const startTime = new Date(this.migrationData.migration_stats.start_time);
+                    const endTime = this.migrationData.migration_stats.end_time ? 
+                        new Date(this.migrationData.migration_stats.end_time) : new Date();
+                    
+                    const diffMs = endTime - startTime;
+                    const diffSecs = Math.floor(diffMs / 1000);
+                    const diffMins = Math.floor(diffSecs / 60);
+                    const diffHours = Math.floor(diffMins / 60);
+                    
+                    if (diffHours > 0) {
+                        return `${diffHours}h ${diffMins % 60}m`;
+                    } else if (diffMins > 0) {
+                        return `${diffMins}m ${diffSecs % 60}s`;
+                    } else {
+                        return `${diffSecs}s`;
+                    }
+                }
+            },
+            mounted() {
+                this.fetchMigrationStatus();
+                // Auto-refresh status every 3 seconds
+                this.refreshInterval = setInterval(() => {
+                    this.fetchMigrationStatus();
+                }, 3000);
+            },
+            beforeDestroy() {
+                if (this.refreshInterval) {
+                    clearInterval(this.refreshInterval);
+                }
+            }
+        };
+
+        const About = {
+            template: '#about-template'
+        };
+
+        const Artists = {
+            template: '#artists-template',
+            data() {
+                return {
+                    artists: [],
+                    error: null,
+                    artistHeaders: [
+                        { text: 'ID', value: 'ArtistId' },
+                        { text: 'Name', value: 'Name' }
+                    ]
+                };
+            },
+            methods: {
+                fetchArtists() {
+                    this.error = null;
+                    fetch('/api/artists?limit=50')
+                        .then(response => {
+                            if (!response.ok) {
+                                throw new Error('Network response was not ok');
+                            }
+                            return response.json();
+                        })
+                        .then(data => {
+                            this.artists = data.artists || [];
+                        })
+                        .catch(error => {
+                            console.error('Error fetching artists:', error);
+                            this.error = 'Failed to load artists. Please try again later.';
+                        });
+                }
+            },
+            mounted() {
+                this.fetchArtists();
+            }
+        };
+
+        const Albums = {
+            template: '#albums-template',
+            data() {
+                return {
+                    albums: [],
+                    error: null,
+                    albumHeaders: [
+                        { text: 'ID', value: 'AlbumId' },
+                        { text: 'Title', value: 'Title' },
+                        { text: 'Artist', value: 'ArtistName' }
+                    ]
+                };
+            },
+            methods: {
+                fetchAlbums() {
+                    this.error = null;
+                    fetch('/api/albums?limit=50')
+                        .then(response => {
+                            if (!response.ok) {
+                                throw new Error('Network response was not ok');
+                            }
+                            return response.json();
+                        })
+                        .then(data => {
+                            this.albums = data.albums || [];
+                        })
+                        .catch(error => {
+                            console.error('Error fetching albums:', error);
+                            this.error = 'Failed to load albums. Please try again later.';
+                        });
+                }
+            },
+            mounted() {
+                this.fetchAlbums();
+            }
+        };
+
+        const Tracks = {
+            template: '#tracks-template',
+            data() {
+                return {
+                    tracks: [],
+                    error: null,
+                    trackHeaders: [
+                        { text: 'ID', value: 'TrackId' },
+                        { text: 'Name', value: 'Name' },
+                        { text: 'Album', value: 'AlbumTitle' },
+                        { text: 'Artist', value: 'ArtistName' },
+                        { text: 'Price', value: 'UnitPrice' }
+                    ]
+                };
+            },
+            methods: {
+                fetchTracks() {
+                    this.error = null;
+                    fetch('/api/tracks?limit=50')
+                        .then(response => {
+                            if (!response.ok) {
+                                throw new Error('Network response was not ok');
+                            }
+                            return response.json();
+                        })
+                        .then(data => {
+                            this.tracks = data.tracks || [];
+                        })
+                        .catch(error => {
+                            console.error('Error fetching tracks:', error);
+                            this.error = 'Failed to load tracks. Please try again later.';
+                        });
+                }
+            },
+            mounted() {
+                this.fetchTracks();
+            }
+        };
+
+        const Customers = {
+            template: '#customers-template',
+            data() {
+                return {
+                    customers: [],
+                    error: null,
+                    customerHeaders: [
+                        { text: 'ID', value: 'CustomerId' },
+                        { text: 'First Name', value: 'FirstName' },
+                        { text: 'Last Name', value: 'LastName' },
+                        { text: 'Email', value: 'Email' },
+                        { text: 'City', value: 'City' },
+                        { text: 'Country', value: 'Country' }
+                    ]
+                };
+            },
+            methods: {
+                fetchCustomers() {
+                    this.error = null;
+                    fetch('/api/customers?limit=50')
+                        .then(response => {
+                            if (!response.ok) {
+                                throw new Error('Network response was not ok');
+                            }
+                            return response.json();
+                        })
+                        .then(data => {
+                            this.customers = data.customers || [];
+                        })
+                        .catch(error => {
+                            console.error('Error fetching customers:', error);
+                            this.error = 'Failed to load customers. Please try again later.';
+                        });
+                }
+            },
+            mounted() {
+                this.fetchCustomers();
+            }
+        };
+
+        // Define routes
+        const routes = [
+            { path: '/', component: Home },
+            { path: '/migration', component: Migration },
+            { path: '/artists', component: Artists },
+            { path: '/albums', component: Albums },
+            { path: '/tracks', component: Tracks },
+            { path: '/customers', component: Customers },
+            { path: '/about', component: About }
+        ];
+
+        // Create router instance
+        const router = new VueRouter({
+            routes,
+            mode: 'history',
+            base: '/'
+        });
+
+        // Create Vue instance
+        new Vue({
+            el: '#app',
+            router,
+            vuetify: new Vuetify({
+                theme: {
+                    themes: {
+                        light: {
+                            primary: '#1976D2',
+                            secondary: '#424242',
+                            accent: '#82B1FF',
+                            error: '#FF5252',
+                            info: '#2196F3',
+                            success: '#4CAF50',
+                            warning: '#FFC107'
+                        }
+                    }
+                }
+            }),
+            data: {
+                // App data here
+            }
+        });
+    </script>
+</body>
+</html>

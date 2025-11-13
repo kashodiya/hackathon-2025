@@ -1,0 +1,84 @@
+{
+  "status": "in_progress",
+  "started_at": "2025-11-12T22:03:37.082596",
+  "updated_at": "2025-11-12T22:19:49.314900",
+  "tables": {
+    "chinook_artists": {
+      "status": "completed",
+      "total_rows": 275,
+      "migrated_rows": 275,
+      "last_processed_id": 275,
+      "started_at": "2025-11-12T22:05:17.815256",
+      "completed_at": "2025-11-12T22:05:27.241249",
+      "updated_at": "2025-11-12T22:05:27.241271"
+    },
+    "chinook_albums": {
+      "status": "completed",
+      "total_rows": 347,
+      "migrated_rows": 347,
+      "last_processed_id": 347,
+      "started_at": "2025-11-12T22:05:27.241783",
+      "completed_at": "2025-11-12T22:05:37.463319",
+      "updated_at": "2025-11-12T22:05:37.463340"
+    },
+    "chinook_tracks": {
+      "status": "completed",
+      "total_rows": 3503,
+      "migrated_rows": 1093,
+      "last_processed_id": 3503,
+      "started_at": "2025-11-12T22:08:52.664356",
+      "completed_at": "2025-11-12T22:12:13.700318",
+      "updated_at": "2025-11-12T22:12:13.700332"
+    },
+    "chinook_customers": {
+      "status": "completed",
+      "total_rows": 59,
+      "migrated_rows": 59,
+      "last_processed_id": 59,
+      "started_at": "2025-11-12T22:12:13.700678",
+      "completed_at": "2025-11-12T22:12:14.361409",
+      "updated_at": "2025-11-12T22:12:14.361425"
+    },
+    "chinook_customer_orders": {
+      "status": "completed",
+      "total_rows": 412,
+      "migrated_rows": 412,
+      "last_processed_id": [
+        59,
+        "2024-05-30 00:00:00"
+      ],
+      "started_at": "2025-11-12T22:12:14.361811",
+      "completed_at": "2025-11-12T22:12:31.835213",
+      "updated_at": "2025-11-12T22:12:31.835229"
+    },
+    "chinook_playlist_tracks": {
+      "status": "in_progress",
+      "total_rows": 18,
+      "migrated_rows": 3870,
+      "last_processed_id": [
+        5,
+        870
+      ],
+      "started_at": "2025-11-12T22:12:31.835615",
+      "completed_at": null,
+      "updated_at": "2025-11-12T22:19:49.314844"
+    },
+    "chinook_music_catalog": {
+      "status": "pending",
+      "total_rows": 0,
+      "migrated_rows": 0,
+      "last_processed_id": null,
+      "started_at": null,
+      "completed_at": null,
+      "updated_at": "2025-11-12T22:03:37.082616"
+    }
+  },
+  "metrics": {
+    "total_records_migrated": 6056,
+    "total_tables": 7,
+    "completed_tables": 5,
+    "start_time": "2025-11-12T22:03:37.082618",
+    "avg_records_per_second": 6.22896436255204
+  },
+  "errors": []
+}
